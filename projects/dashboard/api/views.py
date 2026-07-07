@@ -56,3 +56,98 @@ class DashboardView(APIView):
         }
 
         return Response(data)
+
+
+class RecentActivityView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        activities = []
+
+        # PROJECT CREATED
+        for p in Project.objects.filter(owner=user).order_by('-created_at')[:5]:
+            activities.append({
+                "type": "project_created",
+                "title": p.title,
+                "description": "New project created",
+                "timestamp": p.created_at,
+            })
+
+        # PROJECT UPDATED
+        for p in Project.objects.filter(owner=user).order_by('-updated_at')[:5]:
+            if p.updated_at != p.created_at:
+                activities.append({
+                    "type": "project_updated",
+                    "title": p.title,
+                    "description": "Project updated",
+                    "timestamp": p.updated_at,
+                })
+
+        # PROJECT ARCHIVED
+        for p in Project.objects.filter(owner=user, is_archived=True).order_by('-updated_at')[:5]:
+            activities.append({
+                "type": "project_archived",
+                "title": p.title,
+                "description": "Project archived",
+                "timestamp": p.updated_at,
+            })
+
+        # TASK CREATED
+        for t in Task.objects.filter(owner=user).order_by('-created_at')[:5]:
+            activities.append({
+                "type": "task_created",
+                "title": t.title,
+                "description": "Task created",
+                "timestamp": t.created_at,
+            })
+
+        # TASK COMPLETED
+        for t in Task.objects.filter(owner=user, is_completed=True).order_by('-updated_at')[:5]:
+            activities.append({
+                "type": "task_completed",
+                "title": t.title,
+                "description": "Task completed",
+                "timestamp": t.updated_at,
+            })
+
+        # TIMER HISTORY
+        for entry in TimerEntry.objects.filter(owner=user).order_by('-start_time')[:5]:
+
+            # calculate duration
+            if entry.end_time:
+                diff = entry.end_time - entry.start_time
+                minutes = int(diff.total_seconds() // 60)
+            else:
+                minutes = 0
+
+            activities.append({
+                "type": "timer_entry",
+                "title": entry.project.title,
+                "description": f"Worked for {minutes} minutes",
+                "timestamp": entry.start_time,
+            })
+
+        # NOTES UPDATED
+        for n in Note.objects.filter(owner=user).order_by('-updated_at')[:5]:
+            activities.append({
+                "type": "note_updated",
+                "title": getattr(n, "title", str(n)),  # fallback
+                "description": "Note updated",
+                "timestamp": n.updated_at,
+            })
+
+        # INCOME ADDED
+        for inc in Income.objects.filter(owner=user).order_by('-created_at')[:5]:
+            activities.append({
+                "type": "income_added",
+                "title": inc.project.title,
+                "description": f"Added income: {inc.amount}",
+                "timestamp": inc.created_at,
+            })
+
+        # SORT ALL ACTIVITIES BY TIME
+        activities.sort(key=lambda x: x["timestamp"], reverse=True)
+
+        # LIMIT TO LAST 10
+        return Response(activities[:10])
