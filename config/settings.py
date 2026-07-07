@@ -44,8 +44,14 @@ INSTALLED_APPS = [
     "django_filters",
 
     # DevFlow apps
-    "accounts",
-    "projects",
+    'projects',
+    'tasks',
+    'timer',
+    'income',
+    'notes',
+    'accounts',
+    'daily',
+    'dashboard',
 ]
 
 
